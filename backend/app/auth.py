@@ -20,7 +20,11 @@ async def get_current_user(authorization: str = Header(None)):
 @router.post("/signup")
 async def signup(req: AuthRequest):
     try:
-        res = supabase_client.auth.sign_up({"email": req.email, "password": req.password})
+        res = supabase_client.auth.admin.create_user({
+            "email": req.email,
+            "password": req.password,
+            "email_confirm": True
+        })
         if not res.user:
             raise HTTPException(status_code=400, detail="Signup failed - no user returned")
         return {"user": {"id": res.user.id, "email": res.user.email}}
