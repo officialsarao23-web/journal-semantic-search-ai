@@ -78,6 +78,35 @@ function AppContent() {
     })();
   }, [user, getAuthHeaders]);
 
+  const openEntry = useCallback((id) => {
+    setSelectedId(id);
+    setIsEditing(false);
+    setIsNewEntry(false);
+    setSidebarOpen(false);
+    setSearchQuery('');
+    setSearchFocused(false);
+  }, []);
+
+  const sendChatMessage = useCallback(async (text) => {
+    if (!text.trim() || isAiThinking) return;
+    const userMessage = { role: 'user', content: text };
+    setMessages((prev) => [...prev, userMessage]);
+    setIsAiThinking(true);
+    try {
+      const res = await fetch(`${BACKEND}/api/chat`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+        body: JSON.stringify({ message: text, thread_id: threadId }),
+      });
+      const data = await res.json();
+      setMessages((prev) => [...prev, { role: 'assistant', content: data.reply }]);
+    } catch {
+      setMessages((prev) => [...prev, { role: 'assistant', content: 'Error: Failed to fetch response.' }]);
+    } finally {
+      setIsAiThinking(false);
+    }
+  }, [isAiThinking, threadId]);
+
   if (loading) return <div className="auth-page"><div className="auth-card" style={{textAlign:'center',padding:'40px'}}>Loading...</div></div>;
   if (!user) return <AuthPage />;
 
@@ -92,15 +121,6 @@ function AppContent() {
     ? sortedEntries.filter((e) => (e.content ?? e.title ?? '').toLowerCase().includes(q))
     : [];
   const showDropdown = searchFocused && (q || sortedEntries.length > 0);
-
-  const openEntry = useCallback((id) => {
-    setSelectedId(id);
-    setIsEditing(false);
-    setIsNewEntry(false);
-    setSidebarOpen(false);
-    setSearchQuery('');
-    setSearchFocused(false);
-  }, []);
 
   const handleNewEntry = () => {
     setSelectedId(null);
@@ -124,23 +144,16 @@ function AppContent() {
         body: JSON.stringify({ content }),
       });
       const data = await res.json();
-      if (data.status === 'success') {
-        const newEntry = {
-          id: Date.now(),
-          user_id: USER_ID,
-          content,
-          created_at: new Date().toISOString(),
-        };
-        setEntries((prev) => [newEntry, ...prev]);
+      if (data.status === 'success' && data.entry) {
+        setEntries((prev) => [data.entry, ...prev]);
         if (isNewEntry) {
           setJournalContent('');
           setLastSavedTimestamp(new Date().toLocaleString());
-        }
-        if (isNewEntry) {
           setIsNewEntry(false);
-          setSelectedId(newEntry.id);
+          setSelectedId(data.entry.id);
         } else {
           setIsEditing(false);
+          setEntries((prev) => prev.map((e) => e.id === data.entry.id ? data.entry : e));
         }
       }
     } catch {
@@ -164,26 +177,6 @@ function AppContent() {
       setIsEditing(true);
     }
   };
-
-  const sendChatMessage = useCallback(async (text) => {
-    if (!text.trim() || isAiThinking) return;
-    const userMessage = { role: 'user', content: text };
-    setMessages((prev) => [...prev, userMessage]);
-    setIsAiThinking(true);
-    try {
-      const res = await fetch(`${BACKEND}/api/chat`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
-        body: JSON.stringify({ message: text, thread_id: threadId }),
-      });
-      const data = await res.json();
-      setMessages((prev) => [...prev, { role: 'assistant', content: data.reply }]);
-    } catch {
-      setMessages((prev) => [...prev, { role: 'assistant', content: 'Error: Failed to fetch response.' }]);
-    } finally {
-      setIsAiThinking(false);
-    }
-  }, [isAiThinking, threadId]);
 
   const handleAskAi = (query) => {
     setSearchQuery('');
