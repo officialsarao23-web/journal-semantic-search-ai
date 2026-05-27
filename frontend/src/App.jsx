@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import './App.css';
+import { AuthProvider, useAuth } from './AuthContext';
+import AuthPage from './AuthPage';
 
 const BACKEND = import.meta.env.VITE_BACKEND_URL || '';
 
@@ -32,7 +34,9 @@ function Skeleton({ count = 4 }) {
   );
 }
 
-export default function App() {
+function AppContent() {
+  const { user, loading, logout, getAuthHeaders } = useAuth();
+
   const [entries, setEntries] = useState([]);
   const [selectedId, setSelectedId] = useState(null);
   const [isEditing, setIsEditing] = useState(false);
@@ -57,12 +61,13 @@ export default function App() {
   const searchInputRef = useRef(null);
   const blurTimer = useRef(null);
 
-  const USER_ID = 'test_user_123';
+  if (loading) return <div className="auth-page"><div className="auth-card" style={{textAlign:'center',padding:'40px'}}>Loading...</div></div>;
+  if (!user) return <AuthPage />;
 
   useEffect(() => {
     (async () => {
       try {
-        const res = await fetch(`${BACKEND}/api/journal/entries`);
+        const res = await fetch(`${BACKEND}/api/journal/entries`, { headers: getAuthHeaders() });
         if (res.ok) {
           const data = await res.json();
           if (Array.isArray(data)) setEntries(data);
@@ -73,7 +78,7 @@ export default function App() {
       }
       setIsLoadingEntries(false);
     })();
-  }, []);
+  }, [getAuthHeaders]);
 
   const selectedEntry = entries.find((e) => e.id === selectedId) ?? null;
 
@@ -114,8 +119,8 @@ export default function App() {
     try {
       const res = await fetch(`${BACKEND}/api/journal/entry`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ user_id: USER_ID, content }),
+        headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+        body: JSON.stringify({ content }),
       });
       const data = await res.json();
       if (data.status === 'success') {
@@ -167,8 +172,8 @@ export default function App() {
     try {
       const res = await fetch(`${BACKEND}/api/chat`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: text, user_id: USER_ID, thread_id: threadId }),
+        headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+        body: JSON.stringify({ message: text, thread_id: threadId }),
       });
       const data = await res.json();
       setMessages((prev) => [...prev, { role: 'assistant', content: data.reply }]);
@@ -263,9 +268,10 @@ export default function App() {
             />
           </div>
         </div>
-        <div className="header-right">
-          <button className="settings-btn" aria-label="Settings">⚙️</button>
-        </div>
+          <div className="header-right">
+            <span className="header-user">{user?.email}</span>
+            <button className="settings-btn" onClick={logout} aria-label="Sign out" title="Sign out">🚪</button>
+          </div>
       </header>
 
       {/* SEARCH DROPDOWN */}
@@ -451,5 +457,13 @@ export default function App() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function App() {
+  return (
+    <AuthProvider>
+      <AppContent />
+    </AuthProvider>
   );
 }
