@@ -45,7 +45,8 @@ async def save_journal_entry(payload: JournalEntryPayload, user=Depends(get_curr
             "embedding": entry_vector
         }).execute()
 
-        return {"status": "success", "message": "Journal entry stored safely."}
+        entry_data = db_res.data[0] if db_res.data else None
+        return {"status": "success", "entry": entry_data}
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Database insertion crash: {str(e)}")
 
