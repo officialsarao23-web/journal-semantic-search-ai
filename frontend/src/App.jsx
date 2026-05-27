@@ -61,10 +61,8 @@ function AppContent() {
   const searchInputRef = useRef(null);
   const blurTimer = useRef(null);
 
-  if (loading) return <div className="auth-page"><div className="auth-card" style={{textAlign:'center',padding:'40px'}}>Loading...</div></div>;
-  if (!user) return <AuthPage />;
-
   useEffect(() => {
+    if (!user) return;
     (async () => {
       try {
         const res = await fetch(`${BACKEND}/api/journal/entries`, { headers: getAuthHeaders() });
@@ -78,7 +76,10 @@ function AppContent() {
       }
       setIsLoadingEntries(false);
     })();
-  }, [getAuthHeaders]);
+  }, [user, getAuthHeaders]);
+
+  if (loading) return <div className="auth-page"><div className="auth-card" style={{textAlign:'center',padding:'40px'}}>Loading...</div></div>;
+  if (!user) return <AuthPage />;
 
   const selectedEntry = entries.find((e) => e.id === selectedId) ?? null;
 
