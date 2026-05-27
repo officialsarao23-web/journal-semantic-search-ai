@@ -3,7 +3,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
-from app.agent import get_compiled_agent, voyage_client
+from app.agent import get_compiled_agent, get_voyage_client
 from app.database import supabase_client
 
 app = FastAPI(title="Journal AI Backend")
@@ -36,7 +36,7 @@ async def save_journal_entry(payload: JournalEntryPayload):
      raise HTTPException(status_code=400, detail="Journal content cannot be empty.")
   try:
      # 1. Generate standard document embedding using Voyage AI
-        vo_res = voyage_client.embed(
+        vo_res = get_voyage_client().embed(
             texts=[payload.content],
             model="voyage-3",
             input_type="document" # 'document' tag tells Voyage to optimize vectors for static storage matching

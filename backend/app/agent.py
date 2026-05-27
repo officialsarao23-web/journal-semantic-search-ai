@@ -1,5 +1,5 @@
 import os
-from typing import Annotated, TypedDict, List
+from typing import Annotated, TypedDict, List, Optional
 from dotenv import load_dotenv
 from langgraph.graph import StateGraph, START, END, add_messages
 from langgraph.checkpoint.memory import MemorySaver
@@ -7,8 +7,20 @@ from groq import AsyncGroq
 import voyageai
 load_dotenv()
 
-groq_client = AsyncGroq(api_key=os.getenv("GROQ_API_KEY"))
-voyage_client = voyageai.Client(api_key=os.getenv("VOYAGE_API_KEY"))
+_groq_client: Optional[AsyncGroq] = None
+_voyage_client: Optional[voyageai.Client] = None
+
+def get_groq_client() -> AsyncGroq:
+    global _groq_client
+    if _groq_client is None:
+        _groq_client = AsyncGroq(api_key=os.getenv("GROQ_API_KEY"))
+    return _groq_client
+
+def get_voyage_client() -> voyageai.Client:
+    global _voyage_client
+    if _voyage_client is None:
+        _voyage_client = voyageai.Client(api_key=os.getenv("VOYAGE_API_KEY"))
+    return _voyage_client
 
 
 
@@ -20,7 +32,7 @@ from app.database import supabase_client
 async def retrieve_journal_context(state: AgentState):
     user_query = state["messages"][-1].content
     try:
-        vo_res = voyage_client.embed(
+        vo_res = get_voyage_client().embed(
             texts=[user_query], 
             model="voyage-3",
             input_type="query"
@@ -69,7 +81,7 @@ async def generate_response(state: AgentState):
     
     try:
         #blazing fast inference processing with Groq's API
-        response = await groq_client.chat.completions.create(
+        response = await get_groq_client().chat.completions.create(
             model="llama-3.3-70b-versatile",
             messages = api_messages,
             max_tokens=1024,
