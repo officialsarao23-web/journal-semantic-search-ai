@@ -1,3 +1,6 @@
 {
-  "rewrites": [{"source": "/(.*)", "destination": "/"}]
+  "rewrites": [
+    {"source": "/api/(.*)", "destination": "https://journal-semantic-search-ai.onrender.com/api/$1"},
+    {"source": "/(.*)", "destination": "/"}
+  ]
 }
